@@ -577,3 +577,148 @@ details.disclosure .unit-actions { margin-bottom: 14px; }
   overflow-wrap: anywhere;
 }
 .transaction-list > li > strong { text-align: right; overflow-wrap: anywhere; }
+
+/* Intelligence harga dan stok lama */
+.intelligence-block, .audit-block {
+  background: var(--sheet);
+  border: 1px solid var(--ink);
+  box-shadow: 0 18px 45px rgba(11, 23, 19, 0.08);
+  padding: 16px;
+  margin: 18px 0;
+}
+.intelligence-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.intelligence-head h3 { margin-bottom: 0; }
+.confidence-badge, .check-badge, .age-badge {
+  display: inline-block;
+  padding: 5px 8px;
+  border: 2px solid var(--amber);
+  background: var(--amber-bg);
+  color: var(--amber);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+.check-badge.inline { margin-left: 8px; vertical-align: middle; }
+.anomaly-list {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+  border-top: 1px dashed var(--line);
+}
+.anomaly-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  padding: 13px 0;
+  border-bottom: 1px dashed var(--line);
+}
+.anomaly-list strong, .anomaly-list span { overflow-wrap: anywhere; }
+.anomaly-list li > div > span {
+  display: block;
+  color: var(--ink-soft);
+  font-size: 14px;
+  margin-top: 3px;
+}
+.read-model h4, .decision-range h4 {
+  font-size: 16px;
+  margin: 20px 0 8px;
+}
+.anomaly-warning {
+  display: grid;
+  gap: 6px;
+  background: var(--amber-bg);
+  border: 1px solid var(--amber);
+  border-left-width: 5px;
+  border-radius: 10px;
+  padding: 12px;
+  margin-bottom: 16px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.decision-range {
+  margin-top: 16px;
+  padding-top: 2px;
+  border-top: 3px double var(--green);
+}
+.aging-buckets {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  margin: 16px 0;
+}
+.aging-bucket {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 3px 14px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-left: 5px solid var(--green);
+  border-radius: 12px;
+  background: #f8fbfa;
+  font-variant-numeric: tabular-nums;
+}
+.aging-bucket span { color: var(--ink-soft); font-size: 13px; overflow-wrap: anywhere; }
+.aging-bucket strong { text-align: right; }
+.aging-bucket > span:last-child { grid-column: 2; text-align: right; font-weight: 800; color: var(--ink); }
+.aging-bucket.pantau { border-left-color: var(--lime); }
+.aging-bucket.perhatian, .aging-bucket.tidak_diketahui { border-left-color: var(--amber); background: var(--amber-bg); }
+.aging-bucket.prioritas { border-left-color: var(--red); background: var(--red-bg); }
+.priority-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.priority-list li {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr);
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #f8fbfa;
+}
+.priority-rank {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--paper);
+  box-shadow: inset 0 -4px 0 var(--lime);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.priority-body { min-width: 0; }
+.priority-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.priority-title > span:not(.age-badge) { color: var(--ink-soft); font-size: 13px; font-weight: 700; }
+.age-badge.baru { border-color: var(--green); background: var(--ok-bg); color: var(--green-dark); }
+.age-badge.prioritas { border-color: var(--red); background: var(--red-bg); color: var(--red); }
+.stock-action { margin: 10px 0 0; font-size: 14px; overflow-wrap: anywhere; }
+.supplier-metrics {
+  margin-top: 12px;
+  padding-top: 4px;
+  border-top: 3px double var(--lime);
+}
+@media (min-width: 640px) {
+  .intelligence-block, .audit-block { padding: 22px; }
+  .aging-buckets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 900px) {
+  .aging-buckets { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

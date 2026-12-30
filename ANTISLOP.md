@@ -118,3 +118,24 @@ Verifikasi slice ini: `npm test` lulus 16 dari 16 dan
 First Load JS 115 kB. Click-through browser dan screenshot ponsel 360 sampai
 390px untuk kontrol baru belum dilakukan pada slice ini, jadi batas R-35 yang
 sudah dicatat tetap berlaku. Auth dan PostgreSQL belum ada.
+
+
+## Slice intelligence harga dan stok lama
+
+Audit jangkar, baca satu model, peringatan analyzer, rentang keputusan dari
+asumsi pengguna, prioritas stok lama, dan metrik supplier ditambahkan di lima
+tujuan yang sudah ada. Tidak ada tab baru. Ringkasan menampilkan bucket umur
+dan tiga prioritas teratas, Stok menampilkan seluruh prioritas tersedia beserta
+selisih target terhadap jangkar, Harga menampilkan empat temuan audit dan
+posisi model terpilih, Ambil menampilkan peringatan anomali serta tiga skenario
+batas dari target dan cadangan yang diisi pengguna. Palet emerald dan lime,
+target sentuh besar, label sumber generik, dan bahasa keputusan pedagang
+dipertahankan. Tidak ada skor supplier, tren waktu, harga pasar pasti, atau
+perubahan harga otomatis yang diklaim.
+
+Verifikasi slice ini: `npm test` lulus 23 dari 23 dan
+`GITHUB_PAGES=true npm run build` berhasil dengan route `/` statis 16,3 kB dan
+First Load JS 119 kB. Seed harga tidak diubah. Click-through browser dan
+screenshot ponsel 360 sampai 390px untuk blok intelligence baru belum dilakukan
+pada slice ini, jadi batas R-35 yang sudah dicatat tetap berlaku. Auth dan
+PostgreSQL belum ada, data stok dan supplier tetap lokal satu browser.

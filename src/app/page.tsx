@@ -29,6 +29,19 @@ import {
   type LocalTransaction,
   type Supplier,
 } from "@/lib/foundation";
+import {
+  anchorConfidence,
+  anomaliesForAnchor,
+  auditPriceAnchors,
+  decisionRange,
+  pricePositionComparisons,
+  storageSteps,
+  summarizeStockAging,
+  summarizeSuppliers,
+  type PriceAnomaly,
+  type StockAction,
+  type StockAgeLevel,
+} from "@/lib/intelligence";
 
 interface SeedRow {
   model: string;
@@ -53,6 +66,8 @@ const catalog = seed.reduce<Record<string, number[]>>((acc, row) => {
   acc[row.model] = [...(acc[row.model] ?? []), row.storageGb];
   return acc;
 }, {});
+const priceAnomalies = auditPriceAnchors(seed);
+const confidence = anchorConfidence();
 
 type Tab = "ringkasan" | "referensi" | "analyzer" | "profit" | "stok";
 
@@ -87,6 +102,65 @@ function MoneyField(props: {
     </div>
   );
 }
+
+
+function formatPercent(value: number): string {
+  const sign = value > 0 ? "+" : "";
+  return sign + value.toFixed(1).replace(".", ",") + "%";
+}
+
+function formatSignedIdr(value: number): string {
+  if (value > 0) return "+" + formatIdr(value);
+  if (value < 0) return "-" + formatIdr(-value);
+  return formatIdr(0);
+}
+
+function anomalyReason(anomaly: PriceAnomaly): string {
+  if (anomaly.kind === "storage_not_higher") {
+    return (
+      "Storage lebih besar tidak lebih mahal. " +
+      anomaly.model +
+      " " +
+      formatStorage(anomaly.storageGb) +
+      " " +
+      formatIdr(anomaly.priceIdr) +
+      ", sedangkan " +
+      formatStorage(anomaly.comparisonStorageGb) +
+      " " +
+      formatIdr(anomaly.comparisonPriceIdr) +
+      "."
+    );
+  }
+  return (
+    "Varian Pro lebih rendah dari reguler. " +
+    anomaly.model +
+    " " +
+    formatStorage(anomaly.storageGb) +
+    " " +
+    formatIdr(anomaly.priceIdr) +
+    ", sedangkan " +
+    anomaly.comparisonModel +
+    " " +
+    formatStorage(anomaly.comparisonStorageGb) +
+    " " +
+    formatIdr(anomaly.comparisonPriceIdr) +
+    "."
+  );
+}
+
+const stockLevelLabel: Record<StockAgeLevel, string> = {
+  baru: "Baru",
+  pantau: "Pantau",
+  perhatian: "Perlu perhatian",
+  prioritas: "Prioritas lepas",
+  tidak_diketahui: "Umur belum diketahui",
+};
+
+const stockActionLabel: Record<StockAction, string> = {
+  tahan_harga: "Tahan harga",
+  cek_ulang_target: "Cek ulang target",
+  pertimbangkan_turunkan_target: "Pertimbangkan turunkan target",
+};
 
 export default function Page() {
   const [tab, setTab] = useState<Tab>("ringkasan");
@@ -187,6 +261,7 @@ export default function Page() {
         {tab === "ringkasan" && (
           <Dashboard
             summary={summary}
+            units={units}
             loaded={loaded}
             transactions={visibleTransactions}
             goStok={() => setTab("stok")}
@@ -218,7 +293,7 @@ export default function Page() {
           pasti.
         </p>
         <p>
-          Slice Foundation lokal: stok, supplier, dan riwayat transaksi tersimpan
+          Slice Foundation dan intelligence lokal: stok, supplier, dan riwayat transaksi tersimpan
           di browser ini saja. Belum ada akun, database server, atau sinkronisasi
           antarperangkat.
         </p>
@@ -229,6 +304,7 @@ export default function Page() {
 
 function Dashboard(props: {
   summary: ReturnType<typeof summarizeInventory>;
+  units: InventoryUnit[];
   loaded: boolean;
   transactions: LocalTransaction[];
   goStok: () => void;
@@ -301,6 +377,7 @@ function Dashboard(props: {
               </div>
             </dl>
           </div>
+          <StockAgingPanel units={props.units} compact goStok={props.goStok} />
           <TransactionHistory transactions={props.transactions.slice(0, 5)} compact />
           <p className="source-line">
             Jangkar berasal dari estimasi jual cepat pihak ketiga, status Resmi, diambil{" "}
@@ -319,10 +396,157 @@ function Dashboard(props: {
   );
 }
 
+
+function StockAgingPanel(props: {
+  units: InventoryUnit[];
+  compact?: boolean;
+  goStok?: () => void;
+}) {
+  const aging = useMemo(
+    () => summarizeStockAging(props.units, seed, new Date()),
+    [props.units]
+  );
+  const shown = props.compact ? aging.priority.slice(0, 3) : aging.priority;
+
+  return (
+    <div className="intelligence-block">
+      <div className="intelligence-head">
+        <div>
+          <h3>{props.compact ? "Stok yang mulai mengendap" : "Prioritas lepas duluan"}</h3>
+          <p className="sub">
+            Hanya unit tersedia. Urutan dari umur paling lama, lalu modal paling besar.
+            Saran tidak mengubah harga secara otomatis.
+          </p>
+        </div>
+        {props.compact && props.goStok && aging.priority.length > 0 && (
+          <button className="ghost" onClick={props.goStok}>
+            Lihat detail stok
+          </button>
+        )}
+      </div>
+
+      {aging.priority.length === 0 ? (
+        <p className="empty compact-empty">
+          <strong>Belum ada stok tersedia untuk diprioritaskan</strong>
+          Catat unit tersedia lebih dulu. Setelah itu umur, modal tertahan, dan
+          selisih target terhadap jangkar akan dihitung dari catatanmu.
+        </p>
+      ) : (
+        <>
+          <div className="aging-buckets" aria-label="Modal stok tersedia menurut umur">
+            {aging.buckets.map((bucket) => (
+              <div className={"aging-bucket " + bucket.level} key={bucket.level}>
+                <span>{bucket.label}</span>
+                <strong>{bucket.count} unit</strong>
+                <span>{formatIdr(bucket.capitalIdr)}</span>
+              </div>
+            ))}
+            {aging.unknownCount > 0 && (
+              <div className="aging-bucket tidak_diketahui">
+                <span>Tanggal masuk belum valid</span>
+                <strong>{aging.unknownCount} unit</strong>
+                <span>{formatIdr(aging.unknownCapitalIdr)}</span>
+              </div>
+            )}
+          </div>
+
+          <ol className="priority-list">
+            {shown.map((item, index) => (
+              <li key={item.unit.id}>
+                <div className="priority-rank" aria-hidden="true">
+                  {index + 1}
+                </div>
+                <div className="priority-body">
+                  <div className="priority-title">
+                    <strong>
+                      {item.unit.model} {formatStorage(item.unit.storageGb)}
+                    </strong>
+                    <span>Kode {item.unit.code}</span>
+                    <span className={"age-badge " + item.level}>
+                      {item.ageDays === null
+                        ? stockLevelLabel[item.level]
+                        : item.ageDays + " hari, " + stockLevelLabel[item.level]}
+                    </span>
+                  </div>
+                  <div className="rows">
+                    <div className="kv">
+                      <span className="k">Modal tertahan</span>
+                      <span className="v">{formatIdr(item.capitalIdr)}</span>
+                    </div>
+                    <div className="kv">
+                      <span className="k">Target lepas</span>
+                      <span className="v">
+                        {item.unit.targetSellPriceIdr > 0
+                          ? formatIdr(item.unit.targetSellPriceIdr)
+                          : "Belum diisi"}
+                      </span>
+                    </div>
+                    <div className="kv">
+                      <span className="k">Jangkar model dan storage sama</span>
+                      <span className="v">
+                        {item.anchor ? formatIdr(item.anchor.priceIdr) : "Tidak ada"}
+                      </span>
+                    </div>
+                    {!props.compact && (
+                      <div className="kv">
+                        <span className="k">Selisih target terhadap jangkar</span>
+                        <span className="v">
+                          {item.targetDifferenceIdr !== null &&
+                          item.targetDifferencePercent !== null
+                            ? formatSignedIdr(item.targetDifferenceIdr) +
+                              " (" +
+                              formatPercent(item.targetDifferencePercent) +
+                              ")"
+                            : "Belum bisa dihitung"}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                  <p className="stock-action">
+                    <strong>{stockActionLabel[item.action]}.</strong> Alasannya{" "}
+                    {item.actionReason}.
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ol>
+          {props.compact && aging.priority.length > shown.length && (
+            <p className="sub">
+              Dan {aging.priority.length - shown.length} unit tersedia lainnya di tab Stok.
+            </p>
+          )}
+          <p className="sub">
+            Ambang saran: target di atas jangkar setelah 60 hari, atau lebih dari 5%
+            di atas jangkar setelah 30 hari, masuk pertimbangan turun. Target lebih
+            dari 15% di atas jangkar sebelum 14 hari cukup dicek ulang. Di luar itu,
+            umur 30 hari ke atas tetap dicek kondisi dan kanal jualnya sebelum harga
+            dipotong.
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
+
 function ReferenceList() {
   const [query, setQuery] = useState("");
   const [storage, setStorage] = useState<string>("all");
   const [sort, setSort] = useState<string>("model");
+  const [readModel, setReadModel] = useState("iPhone 13");
+  const readOptions = seed.filter((row) => row.model === readModel);
+  const [readStorageGb, setReadStorageGb] = useState(128);
+  const readAnchor =
+    readOptions.find((row) => row.storageGb === readStorageGb) ?? readOptions[0];
+  const readSteps = storageSteps(seed, readModel);
+  const readComparisons = readAnchor
+    ? pricePositionComparisons(seed, readAnchor.model, readAnchor.storageGb)
+    : [];
+  const relationLabel = {
+    previous_generation: "Generasi sebelumnya, varian dan storage sama",
+    next_generation: "Generasi berikutnya, varian dan storage sama",
+    lower_variant: "Varian terdekat di bawahnya",
+    higher_variant: "Varian terdekat di atasnya",
+  } as const;
 
   const rows = useMemo(() => {
     let out = seed.filter((r) => {
@@ -349,6 +573,125 @@ function ReferenceList() {
           </p>
         </div>
       </div>
+
+      <div className="audit-block">
+        <div className="intelligence-head">
+          <div>
+            <h3>Audit jangkar: {priceAnomalies.length} temuan perlu cek</h3>
+            <p className="sub">
+              Data tidak diubah atau dihapus. Aturannya sempit: storage lebih besar
+              tidak boleh sama atau lebih rendah dari storage tepat di bawahnya dalam
+              model yang sama, dan varian Pro tidak boleh lebih rendah dari reguler
+              pada generasi serta storage yang sama.
+            </p>
+          </div>
+          <span className="confidence-badge">{confidence.label}</span>
+        </div>
+        <p className="sub">
+          Keyakinan rendah karena {confidence.reasons.join(", ")}. Ini bukan harga
+          pasar pasti dan bukan tren waktu, karena baru ada satu snapshot.
+        </p>
+        <ul className="anomaly-list">
+          {priceAnomalies.map((anomaly) => (
+            <li key={anomaly.id}>
+              <div>
+                <strong>
+                  {anomaly.model} {formatStorage(anomaly.storageGb)}
+                </strong>
+                <span>{anomalyReason(anomaly)}</span>
+              </div>
+              <span className="check-badge">Perlu cek</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className="sheet read-model">
+        <h3>Baca satu model</h3>
+        <div className="grid2">
+          <div className="field">
+            <label htmlFor="read-model">Model yang dibaca</label>
+            <select
+              id="read-model"
+              value={readModel}
+              onChange={(event) => {
+                setReadModel(event.target.value);
+                const first = seed.find((row) => row.model === event.target.value);
+                if (first) setReadStorageGb(first.storageGb);
+              }}
+            >
+              {models.map((model) => (
+                <option key={model} value={model}>
+                  {model}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="read-storage">Storage untuk posisi harga</label>
+            <select
+              id="read-storage"
+              value={readAnchor?.storageGb ?? ""}
+              onChange={(event) => setReadStorageGb(Number(event.target.value))}
+            >
+              {readOptions.map((row) => (
+                <option key={row.storageGb} value={row.storageGb}>
+                  {formatStorage(row.storageGb)}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <h4>Selisih antar-storage {readModel}</h4>
+        {readSteps.length === 0 ? (
+          <p className="sub">Model ini hanya punya satu storage pada snapshot, jadi belum ada selisih yang bisa dihitung.</p>
+        ) : (
+          <div className="rows">
+            {readSteps.map((step) => (
+              <div className="kv" key={step.fromStorageGb + "-" + step.toStorageGb}>
+                <span className="k">
+                  {formatStorage(step.fromStorageGb)} ke {formatStorage(step.toStorageGb)}
+                </span>
+                <span className="v">
+                  {formatSignedIdr(step.differenceIdr)} ({formatPercent(step.differencePercent)})
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <h4>
+          Posisi {readAnchor?.model} {readAnchor ? formatStorage(readAnchor.storageGb) : ""}
+        </h4>
+        {readComparisons.length === 0 ? (
+          <p className="sub">
+            Tidak ada tetangga generasi atau varian yang sebanding pada storage ini
+            di snapshot. Posisi tidak dipaksakan.
+          </p>
+        ) : (
+          <div className="rows">
+            {readComparisons.map((comparison) => (
+              <div className="kv" key={comparison.relation + comparison.model}>
+                <span className="k">
+                  {relationLabel[comparison.relation]}: {comparison.model}{" "}
+                  {formatStorage(comparison.storageGb)} {formatIdr(comparison.priceIdr)}
+                </span>
+                <span className="v">
+                  {formatSignedIdr(comparison.differenceIdr)} (
+                  {formatPercent(comparison.differencePercent)})
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+        <p className="sub">
+          Selisih positif berarti model yang dibaca lebih tinggi dari pembanding.
+          Persen dihitung dari harga pembanding. {confidence.label}: baru satu
+          jangkar estimasi jual cepat dengan kondisi tidak dispesifikasikan.
+        </p>
+      </div>
+
       <div className="toolbar">
         <div className="field">
           <label htmlFor="ref-search">Cari model</label>
@@ -390,17 +733,21 @@ function ReferenceList() {
         </p>
       ) : (
         <ul className="price-list">
-          {rows.map((r) => (
-            <li key={r.model + "-" + r.storageGb}>
-              <div>
-                <div className="model">
-                  {r.model} {formatStorage(r.storageGb)}
+          {rows.map((r) => {
+            const involved = anomaliesForAnchor(priceAnomalies, r.model, r.storageGb);
+            return (
+              <li key={r.model + "-" + r.storageGb}>
+                <div>
+                  <div className="model">
+                    {r.model} {formatStorage(r.storageGb)}
+                    {involved.length > 0 && <span className="check-badge inline">Perlu cek</span>}
+                  </div>
+                  <div className="meta">Jual cepat, Resmi, kondisi belum dirinci</div>
                 </div>
-                <div className="meta">Jual cepat, Resmi, kondisi belum dirinci</div>
-              </div>
-              <div className="price">{formatIdr(r.priceIdr)}</div>
-            </li>
-          ))}
+                <div className="price">{formatIdr(r.priceIdr)}</div>
+              </li>
+            );
+          })}
         </ul>
       )}
     </section>
@@ -428,6 +775,17 @@ function Analyzer() {
     : 0;
   const offerValue = parseIdrInput(offer);
   const assessment = offerValue > 0 ? assessOffer(offerValue, limit) : null;
+  const range = anchor
+    ? decisionRange({
+        anchorPriceIdr: anchor.priceIdr,
+        directCostIdr: parseIdrInput(direct),
+        targetProfitIdr: parseIdrInput(target),
+        riskReserveIdr: parseIdrInput(risk),
+      })
+    : null;
+  const selectedAnomalies = anchor
+    ? anomaliesForAnchor(priceAnomalies, anchor.model, anchor.storageGb)
+    : [];
 
   const statusText = {
     layak: "Layak diambil",
@@ -489,6 +847,18 @@ function Analyzer() {
 
         {anchor && (
           <div className={"result " + (assessment ? assessment.status : "")} aria-live="polite">
+            {selectedAnomalies.length > 0 && (
+              <div className="anomaly-warning" role="alert">
+                <strong>Jangkar pilihan ini masuk audit perlu cek.</strong>
+                {selectedAnomalies.map((anomaly) => (
+                  <span key={anomaly.id}>{anomalyReason(anomaly)}</span>
+                ))}
+                <span>
+                  Angka tetap dihitung dari jangkar apa adanya. Cek unit dan harga
+                  pembanding lain sebelum mengambil keputusan.
+                </span>
+              </div>
+            )}
             <div className="result-label">Batas ambil maksimum</div>
             <div className="big">{formatIdr(limit)}</div>
             {assessment ? (
@@ -519,6 +889,30 @@ function Analyzer() {
                 <span className="v">-{formatIdr(parseIdrInput(risk))}</span>
               </div>
             </div>
+            {range && (
+              <div className="decision-range">
+                <h4>Rentang keputusan dari asumsimu</h4>
+                <div className="rows">
+                  <div className="kv">
+                    <span className="k">Batas aman, target dan cadangan dipertahankan</span>
+                    <span className="v">{formatIdr(range.safeLimitIdr)}</span>
+                  </div>
+                  <div className="kv">
+                    <span className="k">Target tetap, cadangan risiko dilepas</span>
+                    <span className="v">{formatIdr(range.targetWithoutRiskIdr)}</span>
+                  </div>
+                  <div className="kv">
+                    <span className="k">Titik impas terhadap jangkar setelah biaya</span>
+                    <span className="v">{formatIdr(range.anchorBreakEvenIdr)}</span>
+                  </div>
+                </div>
+                <p className="sub">
+                  Ini rentang skenario dari target dan cadangan yang kamu isi, bukan
+                  rentang harga pasar. {confidence.label}: baru satu jangkar estimasi
+                  jual cepat dengan kondisi tidak dispesifikasikan.
+                </p>
+              </div>
+            )}
             <ul className="assumptions">
               <li>
                 Jangkar adalah estimasi jual cepat {anchor.model}{" "}
@@ -680,6 +1074,12 @@ function SupplierManager(props: {
   const [paymentTermsNote, setPaymentTermsNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const intelligenceBySupplier = new Map(
+    summarizeSuppliers(props.suppliers, props.units).map((item) => [
+      item.supplier.id,
+      item,
+    ])
+  );
 
   function resetForm() {
     setEditingId(null);
@@ -809,6 +1209,7 @@ function SupplierManager(props: {
               const unitCount = props.units.filter(
                 (unit) => unit.supplierId === supplier.id
               ).length;
+              const intelligence = intelligenceBySupplier.get(supplier.id);
               return (
                 <article className="supplier" key={supplier.id}>
                   <div className="unit-head">
@@ -829,6 +1230,45 @@ function SupplierManager(props: {
                       <span className="v">{supplier.paymentTermsNote || "Belum dicatat"}</span>
                     </div>
                   </div>
+                  {intelligence ? (
+                    <div className="supplier-metrics" aria-label={"Catatan transaksi " + supplier.name}>
+                      <div className="rows">
+                        <div className="kv">
+                          <span className="k">Unit dibeli tercatat</span>
+                          <span className="v">{intelligence.boughtCount} unit</span>
+                        </div>
+                        <div className="kv">
+                          <span className="k">Unit terjual</span>
+                          <span className="v">{intelligence.soldCount} unit</span>
+                        </div>
+                        <div className="kv">
+                          <span className="k">Profit terealisasi</span>
+                          <span className="v">{formatIdr(intelligence.realizedProfitIdr)}</span>
+                        </div>
+                        <div className="kv">
+                          <span className="k">Rata-rata hari sampai terjual</span>
+                          <span className="v">
+                            {intelligence.averageDaysToSell === null
+                              ? "Belum ada penjualan bertanggal valid"
+                              : intelligence.averageDaysToSell.toFixed(1).replace(".", ",") + " hari"}
+                          </span>
+                        </div>
+                        <div className="kv">
+                          <span className="k">Modal stok tersedia dari supplier ini</span>
+                          <span className="v">{formatIdr(intelligence.availableCapitalIdr)}</span>
+                        </div>
+                      </div>
+                      <p className="sub">
+                        Dihitung hanya dari unit lokal yang terhubung ke supplier ini.
+                        Tidak ada skor kualitas buatan.
+                      </p>
+                    </div>
+                  ) : (
+                    <p className="sub">
+                      Belum ada unit yang terhubung ke supplier ini, jadi belum ada
+                      metrik transaksi yang bisa dihitung.
+                    </p>
+                  )}
                   {confirmDeleteId === supplier.id ? (
                     <div className="unit-actions">
                       <span className="confirm-text">
@@ -1217,6 +1657,8 @@ function Inventory(props: {
           </p>
         </div>
       </div>
+
+      <StockAgingPanel units={props.units} />
 
       <SupplierManager
         suppliers={props.suppliers}
