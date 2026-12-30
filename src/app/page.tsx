@@ -35,12 +35,12 @@ const STORAGE_KEY = "ipi-inventory-v1";
 
 type Tab = "ringkasan" | "referensi" | "analyzer" | "profit" | "stok";
 
-const tabs: { id: Tab; label: string }[] = [
-  { id: "ringkasan", label: "Ringkasan" },
-  { id: "referensi", label: "Referensi harga" },
-  { id: "analyzer", label: "Batas harga ambil" },
-  { id: "profit", label: "Hitung profit" },
-  { id: "stok", label: "Stok saya" },
+const tabs: { id: Tab; label: string; short: string }[] = [
+  { id: "ringkasan", label: "Ringkasan", short: "Ringkas" },
+  { id: "referensi", label: "Referensi harga", short: "Harga" },
+  { id: "analyzer", label: "Batas harga ambil", short: "Ambil" },
+  { id: "profit", label: "Hitung profit", short: "Profit" },
+  { id: "stok", label: "Stok saya", short: "Stok" },
 ];
 
 function MoneyField(props: {
@@ -98,31 +98,40 @@ export default function Page() {
   const summary = useMemo(() => summarizeInventory(units, new Date()), [units]);
 
   return (
-    <div className="wrap">
+    <div className="shell">
       <header className="top">
-        <h1 className="brand">
-          Harga Ambil<span className="dot">.</span>
-        </h1>
-        <p className="tagline">
-          Buku kas kecil untuk pedagang iPhone: cek jangkar harga, hitung batas ambil
-          yang aman, dan pantau modal yang tertahan di stok.
+        <div>
+          <h1 className="brand">
+            Harga Ambil<span className="dot">.</span>
+          </h1>
+          <p className="tagline">Catatan modal dan keputusan harga untuk pedagang iPhone.</p>
+        </div>
+        <p className="source-stamp">
+          Jangkar Syihab Store
+          <span>Resmi, {capturedLabel}</span>
         </p>
       </header>
 
-      <nav className="tabs" role="tablist" aria-label="Bagian aplikasi">
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            role="tab"
-            aria-selected={tab === t.id}
-            onClick={() => setTab(t.id)}
-          >
-            {t.label}
-          </button>
-        ))}
-      </nav>
+      <div className="workbench">
+        <nav className="tabs" role="tablist" aria-label="Bagian aplikasi">
+          {tabs.map((t, index) => (
+            <button
+              key={t.id}
+              role="tab"
+              aria-selected={tab === t.id}
+              aria-label={t.label}
+              onClick={() => setTab(t.id)}
+            >
+              <span className="tab-number" aria-hidden="true">
+                {String(index + 1).padStart(2, "0")}
+              </span>
+              <span className="tab-label">{t.label}</span>
+              <span className="tab-short">{t.short}</span>
+            </button>
+          ))}
+        </nav>
 
-      <main>
+        <main>
         {storageError && (
           <p className="error" role="alert">
             {storageError}
@@ -134,10 +143,11 @@ export default function Page() {
         {tab === "referensi" && <ReferenceList />}
         {tab === "analyzer" && <Analyzer />}
         {tab === "profit" && <ProfitCalculator />}
-        {tab === "stok" && (
-          <Inventory units={units} setUnits={setUnits} loaded={loaded} />
-        )}
-      </main>
+          {tab === "stok" && (
+            <Inventory units={units} setUnits={setUnits} loaded={loaded} />
+          )}
+        </main>
+      </div>
 
       <footer className="foot">
         <p>
@@ -167,11 +177,13 @@ function Dashboard(props: {
   const s = props.summary;
   return (
     <section className="panel" aria-label="Ringkasan">
-      <h2>Ringkasan toko</h2>
-      <p className="sub">
-        Angka stok berasal dari catatan lokal di browser ini. Referensi seed adalah
-        estimasi jual cepat Syihab Store status Resmi per {capturedLabel}.
-      </p>
+      <div className="section-head">
+        <span className="section-number" aria-hidden="true">01</span>
+        <div>
+          <h2>Uang yang sedang tertahan</h2>
+          <p className="sub">Dari catatan stok di browser ini, bukan dari server.</p>
+        </div>
+      </div>
       {!props.loaded ? (
         <p className="empty">
           <strong>Memuat stok lokal</strong>
@@ -180,52 +192,62 @@ function Dashboard(props: {
       ) : (
         <>
           <div className="ledger">
-            <div className="cell">
-              <div className="label">Referensi seed</div>
-              <div className="value">{seed.length} harga</div>
-              <div className="note">iPhone 11 sampai Duo, storage 128GB ke atas</div>
+            <div className="capital">
+              <div className="label">Modal tertahan di stok</div>
+              <div className="capital-value">{formatIdr(s.lockedCapitalIdr)}</div>
+              <p className="note">
+                {s.availableCount} unit belum terjual. Modal beli dan biaya tambahan
+                sudah termasuk.
+              </p>
             </div>
-            <div className="cell">
-              <div className="label">Stok tersedia</div>
-              <div className="value">{s.availableCount} unit</div>
-              <div className="note">{s.soldCount} unit sudah terjual tercatat</div>
-            </div>
-            <div className="cell">
-              <div className="label">Modal tertahan</div>
-              <div className="value">{formatIdr(s.lockedCapitalIdr)}</div>
-              <div className="note">Modal plus biaya tambahan unit belum terjual</div>
-            </div>
-            <div className="cell">
-              <div className="label">Profit terealisasi</div>
-              <div className="value">{formatIdr(s.realizedProfitIdr)}</div>
-              <div className="note">Dari unit yang sudah ditandai terjual</div>
-            </div>
-            <div className="cell wide">
-              <div className="label">Stok paling lama mengendap</div>
+            <div className="oldest">
+              <div className="label">Paling lama mengendap</div>
               {s.oldestAvailable ? (
                 <>
-                  <div className="value">
-                    {s.oldestAvailable.unit.model} {formatStorage(s.oldestAvailable.unit.storageGb)}
+                  <div className="oldest-value">
+                    {s.oldestAvailable.days} hari
                   </div>
-                  <div className="note">
-                    Kode {s.oldestAvailable.unit.code}, masuk {s.oldestAvailable.unit.acquiredAt},{" "}
-                    sudah {s.oldestAvailable.days} hari. Modal{" "}
-                    {formatIdr(unitCapitalIdr(s.oldestAvailable.unit))}, target lepas{" "}
-                    {formatIdr(s.oldestAvailable.unit.targetSellPriceIdr)}.
-                  </div>
+                  <p className="note">
+                    {s.oldestAvailable.unit.model}{" "}
+                    {formatStorage(s.oldestAvailable.unit.storageGb)}, kode{" "}
+                    {s.oldestAvailable.unit.code}. Masuk {s.oldestAvailable.unit.acquiredAt},
+                    modal {formatIdr(unitCapitalIdr(s.oldestAvailable.unit))}, target lepas{" "}
+                    {s.oldestAvailable.unit.targetSellPriceIdr > 0
+                      ? formatIdr(s.oldestAvailable.unit.targetSellPriceIdr)
+                      : "belum diisi"}
+                    .
+                  </p>
                 </>
               ) : (
                 <>
-                  <div className="value">Belum ada stok</div>
-                  <div className="note">
-                    Catat unit pertama supaya modal tertahan dan stok lama mulai terbaca.
-                  </div>
+                  <div className="oldest-value">Kosong</div>
+                  <p className="note">
+                    Belum ada unit yang menunggu pembeli. Catat unit pertama dari tab Stok.
+                  </p>
                 </>
               )}
             </div>
+            <dl className="ledger-lines">
+              <div>
+                <dt>Profit yang sudah masuk</dt>
+                <dd>{formatIdr(s.realizedProfitIdr)}</dd>
+              </div>
+              <div>
+                <dt>Unit terjual tercatat</dt>
+                <dd>{s.soldCount} unit</dd>
+              </div>
+              <div>
+                <dt>Jangkar harga tersedia</dt>
+                <dd>{seed.length} harga</dd>
+              </div>
+            </dl>
           </div>
+          <p className="source-line">
+            Jangkar berasal dari estimasi jual cepat Syihab Store, status Resmi, diambil{" "}
+            {capturedLabel}. Kondisi unit tidak dispesifikasikan sumbernya.
+          </p>
           {s.availableCount === 0 && s.soldCount === 0 && (
-            <p style={{ marginTop: 16 }}>
+            <p className="action-line">
               <button className="primary" onClick={props.goStok}>
                 Catat unit pertama
               </button>
@@ -256,12 +278,17 @@ function ReferenceList() {
 
   return (
     <section className="panel" aria-label="Referensi harga">
-      <h2>Referensi harga</h2>
-      <p className="sub">
-        {seed.length} estimasi jual cepat Syihab Store, status Resmi, diambil{" "}
-        {capturedLabel}. Kondisi tidak dispesifikasikan sumbernya. Pakai sebagai
-        jangkar awal, lalu sesuaikan dengan kondisi unit yang kamu pegang.
-      </p>
+      <div className="section-head">
+        <span className="section-number" aria-hidden="true">02</span>
+        <div>
+          <h2>Daftar jangkar harga</h2>
+          <p className="sub">
+            {seed.length} estimasi jual cepat Syihab Store, status Resmi, diambil{" "}
+            {capturedLabel}. Kondisi tidak dispesifikasikan. Sesuaikan lagi dengan unit
+            yang ada di tangan.
+          </p>
+        </div>
+      </div>
       <div className="toolbar">
         <div className="field">
           <label htmlFor="ref-search">Cari model</label>
@@ -309,10 +336,7 @@ function ReferenceList() {
                 <div className="model">
                   {r.model} {formatStorage(r.storageGb)}
                 </div>
-                <div className="meta">
-                  Estimasi jual cepat, Resmi, kondisi tidak dispesifikasikan.{" "}
-                  {r.sourceName}, {capturedLabel}.
-                </div>
+                <div className="meta">Jual cepat, Resmi, kondisi belum dirinci</div>
               </div>
               <div className="price">{formatIdr(r.priceIdr)}</div>
             </li>
@@ -353,12 +377,17 @@ function Analyzer() {
 
   return (
     <section className="panel" aria-label="Batas harga ambil">
-      <h2>Batas harga ambil</h2>
-      <p className="sub">
-        Hitungan deterministik dari jangkar Syihab Store. Ini bukan harga pasar pasti
-        dan bukan tebakan AI. Kamu yang menentukan target profit dan cadangan risiko.
-      </p>
-      <div className="card">
+      <div className="section-head">
+        <span className="section-number" aria-hidden="true">03</span>
+        <div>
+          <h2>Ambil atau lewatkan</h2>
+          <p className="sub">
+            Masukkan penawaran penjual. Batas aman dihitung dari jangkar Syihab Store,
+            biaya unit, target profit, dan cadangan risiko yang kamu tetapkan.
+          </p>
+        </div>
+      </div>
+      <div className="sheet">
         <div className="grid2">
           <div className="field">
             <label htmlFor="an-model">Model</label>
@@ -400,9 +429,7 @@ function Analyzer() {
 
         {anchor && (
           <div className={"result " + (assessment ? assessment.status : "")} aria-live="polite">
-            <div className="label" style={{ fontSize: 12, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase" }}>
-              Harga ambil maksimum
-            </div>
+            <div className="result-label">Batas ambil maksimum</div>
             <div className="big">{formatIdr(limit)}</div>
             {assessment ? (
               <p>
@@ -471,13 +498,17 @@ function ProfitCalculator() {
 
   return (
     <section className="panel" aria-label="Hitung profit">
-      <h2>Hitung profit</h2>
-      <p className="sub">
-        Untuk satu unit. Biaya langsung contohnya servis ringan, casing, atau ongkos
-        ambil barang. Biaya transaksi contohnya fee marketplace dan ongkir yang kamu
-        tanggung.
-      </p>
-      <div className="card">
+      <div className="section-head">
+        <span className="section-number" aria-hidden="true">04</span>
+        <div>
+          <h2>Hitung sisa uangnya</h2>
+          <p className="sub">
+            Untuk satu unit. Biaya langsung bisa berupa servis ringan atau ongkos ambil
+            barang. Biaya transaksi bisa berupa fee marketplace dan ongkir.
+          </p>
+        </div>
+      </div>
+      <div className="sheet">
         <div className="grid2">
           <MoneyField id="pf-buy" label="Harga beli (Rp)" value={buy} onChange={setBuy} />
           <MoneyField id="pf-direct" label="Biaya langsung (Rp)" value={direct} onChange={setDirect} />
@@ -614,13 +645,18 @@ function Inventory(props: {
 
   return (
     <section className="panel" aria-label="Stok saya">
-      <h2>Stok saya</h2>
-      <p className="sub">
-        Satu baris untuk satu unit fisik. Catatan tersimpan di browser ini saja dan
-        mulai dari kosong, tanpa data contoh. IMEI lengkap tidak diminta.
-      </p>
+      <div className="section-head">
+        <span className="section-number" aria-hidden="true">05</span>
+        <div>
+          <h2>Catatan unit di etalase</h2>
+          <p className="sub">
+            Satu baris untuk satu unit fisik. Tersimpan di browser ini saja, mulai dari
+            kosong, dan IMEI lengkap tidak diminta.
+          </p>
+        </div>
+      </div>
 
-      <form className="card" onSubmit={addUnit}>
+      <form className="sheet" onSubmit={addUnit}>
         <div className="grid2">
           <div className="field">
             <label htmlFor="inv-code">Kode unit</label>
@@ -692,7 +728,7 @@ function Inventory(props: {
             {formError}
           </p>
         )}
-        <p style={{ marginTop: 16, marginBottom: 0 }}>
+        <p className="action-line">
           <button className="primary" type="submit">
             Tambah unit ke stok
           </button>
@@ -769,7 +805,7 @@ function Inventory(props: {
               </div>
             ) : confirmDeleteId === unit.id ? (
               <div className="unit-actions">
-                <span style={{ alignSelf: "center", fontWeight: 600 }}>
+                <span className="confirm-text">
                   Hapus unit {unit.code} dari catatan?
                 </span>
                 <button className="danger solid" onClick={() => removeUnit(unit)}>
