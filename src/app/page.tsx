@@ -14,6 +14,21 @@ import {
   type UnitStatus,
 } from "@/lib/analytics";
 import { formatIdr, formatStorage, parseIdrInput } from "@/lib/format";
+import {
+  INVENTORY_CSV_TEMPLATE,
+  inventoryToCsv,
+  mergeTransactions,
+  normalizeSupplierInput,
+  normalizeUnit,
+  purchaseTransaction,
+  saleTransaction,
+  upsertTransactions,
+  validateInventoryCsv,
+  validateSupplier,
+  type InventoryCsvPreview,
+  type LocalTransaction,
+  type Supplier,
+} from "@/lib/foundation";
 
 interface SeedRow {
   model: string;
@@ -32,6 +47,12 @@ const models = Array.from(new Set(seed.map((r) => r.model)));
 const storages = Array.from(new Set(seed.map((r) => r.storageGb))).sort((a, b) => a - b);
 const capturedLabel = "30 Desember 2026";
 const STORAGE_KEY = "ipi-inventory-v1";
+const SUPPLIER_STORAGE_KEY = "ipi-suppliers-v1";
+const TRANSACTION_STORAGE_KEY = "ipi-transactions-v1";
+const catalog = seed.reduce<Record<string, number[]>>((acc, row) => {
+  acc[row.model] = [...(acc[row.model] ?? []), row.storageGb];
+  return acc;
+}, {});
 
 type Tab = "ringkasan" | "referensi" | "analyzer" | "profit" | "stok";
 
@@ -70,6 +91,8 @@ function MoneyField(props: {
 export default function Page() {
   const [tab, setTab] = useState<Tab>("ringkasan");
   const [units, setUnits] = useState<InventoryUnit[]>([]);
+  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
+  const [transactions, setTransactions] = useState<LocalTransaction[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [storageError, setStorageError] = useState<string | null>(null);
 
@@ -78,10 +101,20 @@ export default function Page() {
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) setUnits(parsed as InventoryUnit[]);
+        if (Array.isArray(parsed)) setUnits(parsed.map((unit) => normalizeUnit(unit)));
+      }
+      const rawSuppliers = window.localStorage.getItem(SUPPLIER_STORAGE_KEY);
+      if (rawSuppliers) {
+        const parsed = JSON.parse(rawSuppliers);
+        if (Array.isArray(parsed)) setSuppliers(parsed as Supplier[]);
+      }
+      const rawTransactions = window.localStorage.getItem(TRANSACTION_STORAGE_KEY);
+      if (rawTransactions) {
+        const parsed = JSON.parse(rawTransactions);
+        if (Array.isArray(parsed)) setTransactions(parsed as LocalTransaction[]);
       }
     } catch {
-      setStorageError("Stok lokal tidak bisa dibaca dari browser ini. Data lama tidak diubah.");
+      setStorageError("Catatan lokal tidak bisa dibaca dari browser ini. Data lama tidak diubah.");
     }
     setLoaded(true);
   }, []);
@@ -95,7 +128,21 @@ export default function Page() {
     }
   }, [units, loaded]);
 
+  useEffect(() => {
+    if (!loaded) return;
+    try {
+      window.localStorage.setItem(SUPPLIER_STORAGE_KEY, JSON.stringify(suppliers));
+      window.localStorage.setItem(TRANSACTION_STORAGE_KEY, JSON.stringify(transactions));
+    } catch {
+      setStorageError("Supplier atau riwayat transaksi tidak bisa disimpan di browser ini.");
+    }
+  }, [suppliers, transactions, loaded]);
+
   const summary = useMemo(() => summarizeInventory(units, new Date()), [units]);
+  const visibleTransactions = useMemo(
+    () => mergeTransactions(units, transactions),
+    [units, transactions]
+  );
 
   return (
     <div className="shell">
@@ -138,13 +185,27 @@ export default function Page() {
           </p>
         )}
         {tab === "ringkasan" && (
-          <Dashboard summary={summary} loaded={loaded} goStok={() => setTab("stok")} />
+          <Dashboard
+            summary={summary}
+            loaded={loaded}
+            transactions={visibleTransactions}
+            goStok={() => setTab("stok")}
+          />
         )}
         {tab === "referensi" && <ReferenceList />}
         {tab === "analyzer" && <Analyzer />}
         {tab === "profit" && <ProfitCalculator />}
           {tab === "stok" && (
-            <Inventory units={units} setUnits={setUnits} loaded={loaded} />
+            <Inventory
+              units={units}
+              setUnits={setUnits}
+              suppliers={suppliers}
+              setSuppliers={setSuppliers}
+              transactions={transactions}
+              setTransactions={setTransactions}
+              visibleTransactions={visibleTransactions}
+              loaded={loaded}
+            />
           )}
         </main>
       </div>
@@ -157,8 +218,9 @@ export default function Page() {
           pasti.
         </p>
         <p>
-          Slice MVP lokal: stok tersimpan di browser ini saja. Belum ada akun,
-          database server, atau sinkronisasi antarperangkat.
+          Slice Foundation lokal: stok, supplier, dan riwayat transaksi tersimpan
+          di browser ini saja. Belum ada akun, database server, atau sinkronisasi
+          antarperangkat.
         </p>
       </footer>
     </div>
@@ -168,6 +230,7 @@ export default function Page() {
 function Dashboard(props: {
   summary: ReturnType<typeof summarizeInventory>;
   loaded: boolean;
+  transactions: LocalTransaction[];
   goStok: () => void;
 }) {
   const s = props.summary;
@@ -238,6 +301,7 @@ function Dashboard(props: {
               </div>
             </dl>
           </div>
+          <TransactionHistory transactions={props.transactions.slice(0, 5)} compact />
           <p className="source-line">
             Jangkar berasal dari estimasi jual cepat pihak ketiga, status Resmi, diambil{" "}
             {capturedLabel}. Kondisi unit tidak dispesifikasikan sumbernya.
@@ -547,12 +611,441 @@ function ProfitCalculator() {
   );
 }
 
+function makeId(prefix: string): string {
+  return prefix + "-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+}
+
+function downloadTextFile(filename: string, text: string) {
+  const blob = new Blob([text], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
+function TransactionHistory(props: { transactions: LocalTransaction[]; compact?: boolean }) {
+  const originLabel = {
+    recorded: "Tercatat",
+    derived: "Diturunkan dari catatan unit lama",
+    imported: "Dari impor CSV",
+  } as const;
+  return (
+    <div className="history-block">
+      <h3>{props.compact ? "Transaksi terakhir" : "Riwayat transaksi"}</h3>
+      {props.transactions.length === 0 ? (
+        <p className="empty compact-empty">
+          <strong>Belum ada transaksi</strong>
+          Pembelian muncul saat unit dicatat. Penjualan muncul saat unit ditandai
+          terjual. Data lama hanya ditampilkan bila tanggal dan nominalnya ada.
+        </p>
+      ) : (
+        <ul className="transaction-list">
+          {props.transactions.map((transaction) => (
+            <li key={transaction.id}>
+              <div>
+                <strong>
+                  {transaction.type === "purchase" ? "Pembelian" : "Penjualan"} unit{" "}
+                  {transaction.unitCode}
+                </strong>
+                <span>
+                  {transaction.date}. {originLabel[transaction.origin]}.
+                  {transaction.type === "sale" && transaction.profitIdr !== null
+                    ? " Profit " + formatIdr(transaction.profitIdr) + "."
+                    : ""}
+                </span>
+              </div>
+              <strong>{formatIdr(transaction.amountIdr)}</strong>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function SupplierManager(props: {
+  suppliers: Supplier[];
+  setSuppliers: (suppliers: Supplier[]) => void;
+  units: InventoryUnit[];
+  setUnits: (units: InventoryUnit[]) => void;
+}) {
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [name, setName] = useState("");
+  const [city, setCity] = useState("");
+  const [qualityNote, setQualityNote] = useState("");
+  const [paymentTermsNote, setPaymentTermsNote] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  function resetForm() {
+    setEditingId(null);
+    setName("");
+    setCity("");
+    setQualityNote("");
+    setPaymentTermsNote("");
+    setError(null);
+  }
+
+  function saveSupplier(e: React.FormEvent) {
+    e.preventDefault();
+    const input = normalizeSupplierInput({ name, city, qualityNote, paymentTermsNote });
+    const validationError = validateSupplier(input, props.suppliers, editingId);
+    if (validationError) {
+      setError(validationError);
+      return;
+    }
+    if (editingId) {
+      props.setSuppliers(
+        props.suppliers.map((supplier) =>
+          supplier.id === editingId ? { ...supplier, ...input } : supplier
+        )
+      );
+    } else {
+      props.setSuppliers([...props.suppliers, { id: makeId("supplier"), ...input }]);
+    }
+    resetForm();
+  }
+
+  function startEdit(supplier: Supplier) {
+    setEditingId(supplier.id);
+    setName(supplier.name);
+    setCity(supplier.city);
+    setQualityNote(supplier.qualityNote);
+    setPaymentTermsNote(supplier.paymentTermsNote);
+    setError(null);
+    setConfirmDeleteId(null);
+  }
+
+  function removeSupplier(supplier: Supplier) {
+    props.setUnits(
+      props.units.map((unit) =>
+        unit.supplierId === supplier.id ? { ...unit, supplierId: null } : unit
+      )
+    );
+    props.setSuppliers(props.suppliers.filter((item) => item.id !== supplier.id));
+    if (editingId === supplier.id) resetForm();
+    setConfirmDeleteId(null);
+  }
+
+  return (
+    <details className="sheet disclosure" open>
+      <summary>Supplier lokal ({props.suppliers.length})</summary>
+      <p className="sub">
+        Catat nama, kota, kualitas unit yang biasa datang, dan tempo pembayaran.
+        Kontak, rekening, dan IMEI lengkap tidak diminta.
+      </p>
+      <form onSubmit={saveSupplier}>
+        <div className="grid2">
+          <div className="field">
+            <label htmlFor="supplier-name">Nama supplier</label>
+            <input
+              id="supplier-name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Contoh: Toko langganan Roxy"
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="supplier-city">Kota</label>
+            <input
+              id="supplier-city"
+              value={city}
+              onChange={(e) => setCity(e.target.value)}
+              placeholder="Contoh: Jakarta"
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="supplier-quality">Catatan kualitas</label>
+            <textarea
+              id="supplier-quality"
+              value={qualityNote}
+              onChange={(e) => setQualityNote(e.target.value)}
+              placeholder="Contoh: BH biasanya 88 persen ke atas, fullset"
+              rows={3}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="supplier-terms">Catatan tempo pembayaran</label>
+            <textarea
+              id="supplier-terms"
+              value={paymentTermsNote}
+              onChange={(e) => setPaymentTermsNote(e.target.value)}
+              placeholder="Contoh: lunas saat ambil, kadang tempo 3 hari"
+              rows={3}
+            />
+          </div>
+        </div>
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="unit-actions">
+          <button className="primary" type="submit">
+            {editingId ? "Simpan perubahan supplier" : "Tambah supplier"}
+          </button>
+          {editingId && (
+            <button className="ghost" type="button" onClick={resetForm}>
+              Batal edit
+            </button>
+          )}
+        </div>
+      </form>
+
+      {props.suppliers.length === 0 ? (
+        <p className="empty compact-empty">
+          <strong>Belum ada supplier</strong>
+          Tambah supplier pertama supaya unit bisa ditandai asal belinya.
+        </p>
+      ) : (
+        <div className="supplier-list">
+          {[...props.suppliers]
+            .sort((a, b) => a.name.localeCompare(b.name))
+            .map((supplier) => {
+              const unitCount = props.units.filter(
+                (unit) => unit.supplierId === supplier.id
+              ).length;
+              return (
+                <article className="supplier" key={supplier.id}>
+                  <div className="unit-head">
+                    <div>
+                      <span className="unit-title">{supplier.name}</span>{" "}
+                      <span className="unit-code">
+                        {supplier.city || "Kota belum diisi"}, {unitCount} unit
+                      </span>
+                    </div>
+                  </div>
+                  <div className="rows">
+                    <div className="kv">
+                      <span className="k">Kualitas</span>
+                      <span className="v">{supplier.qualityNote || "Belum dicatat"}</span>
+                    </div>
+                    <div className="kv">
+                      <span className="k">Tempo pembayaran</span>
+                      <span className="v">{supplier.paymentTermsNote || "Belum dicatat"}</span>
+                    </div>
+                  </div>
+                  {confirmDeleteId === supplier.id ? (
+                    <div className="unit-actions">
+                      <span className="confirm-text">
+                        Hapus {supplier.name}? {unitCount} unit akan dilepas dari supplier ini.
+                      </span>
+                      <button className="danger solid" onClick={() => removeSupplier(supplier)}>
+                        Ya, hapus supplier
+                      </button>
+                      <button className="ghost" onClick={() => setConfirmDeleteId(null)}>
+                        Batal
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="unit-actions">
+                      <button className="ghost" onClick={() => startEdit(supplier)}>
+                        Edit supplier
+                      </button>
+                      <button className="danger" onClick={() => setConfirmDeleteId(supplier.id)}>
+                        Hapus supplier
+                      </button>
+                    </div>
+                  )}
+                </article>
+              );
+            })}
+        </div>
+      )}
+    </details>
+  );
+}
+
+function CsvTools(props: {
+  units: InventoryUnit[];
+  setUnits: (units: InventoryUnit[]) => void;
+  suppliers: Supplier[];
+  setSuppliers: (suppliers: Supplier[]) => void;
+  transactions: LocalTransaction[];
+  setTransactions: (transactions: LocalTransaction[]) => void;
+}) {
+  const [preview, setPreview] = useState<InventoryCsvPreview | null>(null);
+  const [fileName, setFileName] = useState("");
+  const [message, setMessage] = useState<string | null>(null);
+
+  async function readFile(file: File | undefined) {
+    setMessage(null);
+    if (!file) return;
+    const text = await file.text();
+    setFileName(file.name);
+    setPreview(
+      validateInventoryCsv(
+        text,
+        props.units.map((unit) => unit.code),
+        catalog,
+        props.suppliers.map((supplier) => supplier.name)
+      )
+    );
+  }
+
+  function savePreview() {
+    if (!preview || preview.drafts.length === 0) return;
+    const suppliers = [...props.suppliers];
+    const supplierByName = new Map(
+      suppliers.map((supplier) => [supplier.name.toLowerCase(), supplier])
+    );
+    for (const name of preview.newSupplierNames) {
+      const supplier: Supplier = {
+        id: makeId("supplier"),
+        name,
+        city: "",
+        qualityNote: "",
+        paymentTermsNote: "",
+      };
+      suppliers.push(supplier);
+      supplierByName.set(name.toLowerCase(), supplier);
+    }
+    const importedUnits: InventoryUnit[] = preview.drafts.map((draft) => ({
+      id: makeId("unit"),
+      code: draft.code,
+      model: draft.model,
+      storageGb: draft.storageGb,
+      buyPriceIdr: draft.buyPriceIdr,
+      extraCostIdr: draft.extraCostIdr,
+      targetSellPriceIdr: draft.targetSellPriceIdr,
+      acquiredAt: draft.acquiredAt,
+      status: draft.status,
+      soldPriceIdr: draft.soldPriceIdr,
+      soldAt: draft.soldAt,
+      supplierId: draft.supplierName
+        ? supplierByName.get(draft.supplierName.toLowerCase())?.id ?? null
+        : null,
+    }));
+    props.setSuppliers(suppliers);
+    props.setUnits([...props.units, ...importedUnits]);
+    props.setTransactions(
+      upsertTransactions(props.transactions, [
+        ...importedUnits.map((unit) => purchaseTransaction(unit, "imported")),
+        ...importedUnits.map((unit) => saleTransaction(unit, "imported")),
+      ])
+    );
+    setMessage(importedUnits.length + " unit dari CSV sudah disimpan ke stok lokal.");
+    setPreview(null);
+    setFileName("");
+  }
+
+  return (
+    <details className="sheet disclosure">
+      <summary>Impor dan ekspor CSV stok</summary>
+      <p className="sub">
+        Kolom wajib: code, model, storage_gb, buy_price_idr, acquired_at. Kolom
+        pilihan: extra_cost_idr, target_sell_price_idr, status, supplier_name,
+        sold_price_idr, sold_at. Uang ditulis bilangan bulat rupiah, tanggal
+        YYYY-MM-DD, status available, reserved, atau sold.
+      </p>
+      <div className="unit-actions">
+        <button
+          className="ghost"
+          onClick={() => downloadTextFile("template-stok.csv", INVENTORY_CSV_TEMPLATE)}
+        >
+          Unduh template CSV
+        </button>
+        <button
+          className="ghost"
+          onClick={() =>
+            downloadTextFile(
+              "stok-" + new Date().toISOString().slice(0, 10) + ".csv",
+              inventoryToCsv(props.units, props.suppliers)
+            )
+          }
+        >
+          Ekspor stok saat ini
+        </button>
+      </div>
+      <div className="field import-field">
+        <label htmlFor="inventory-csv">Pilih file CSV untuk pratinjau</label>
+        <input
+          id="inventory-csv"
+          type="file"
+          accept=".csv,text/csv"
+          onClick={(e) => {
+            e.currentTarget.value = "";
+          }}
+          onChange={(e) => void readFile(e.target.files?.[0])}
+        />
+        <span className="hint">File belum disimpan sebelum kamu menekan tombol simpan.</span>
+      </div>
+      {message && (
+        <p className="success" role="status">
+          {message}
+        </p>
+      )}
+      {preview && (
+        <div className="preview" aria-live="polite">
+          <h3>Pratinjau {fileName}</h3>
+          <p>
+            {preview.drafts.length} baris valid siap disimpan. {preview.errors.length}{" "}
+            catatan validasi.
+            {preview.newSupplierNames.length > 0
+              ? " Supplier baru yang akan dibuat: " + preview.newSupplierNames.join(", ") + "."
+              : ""}
+          </p>
+          {preview.drafts.length > 0 && (
+            <ul className="preview-list">
+              {preview.drafts.slice(0, 10).map((draft) => (
+                <li key={draft.code}>
+                  {draft.code}, {draft.model} {formatStorage(draft.storageGb)}, modal{" "}
+                  {formatIdr(draft.buyPriceIdr + draft.extraCostIdr)}, {draft.status}
+                  {draft.supplierName ? ", supplier " + draft.supplierName : ""}
+                </li>
+              ))}
+            </ul>
+          )}
+          {preview.drafts.length > 10 && (
+            <p className="sub">Dan {preview.drafts.length - 10} baris valid lainnya.</p>
+          )}
+          {preview.errors.length > 0 && (
+            <ul className="error-list">
+              {preview.errors.map((error) => (
+                <li key={error}>{error}</li>
+              ))}
+            </ul>
+          )}
+          <div className="unit-actions">
+            <button
+              className="primary"
+              onClick={savePreview}
+              disabled={preview.drafts.length === 0}
+            >
+              Simpan {preview.drafts.length} baris valid
+            </button>
+            <button
+              className="ghost"
+              onClick={() => {
+                setPreview(null);
+                setFileName("");
+              }}
+            >
+              Batal impor
+            </button>
+          </div>
+        </div>
+      )}
+    </details>
+  );
+}
+
 function Inventory(props: {
   units: InventoryUnit[];
   setUnits: (u: InventoryUnit[]) => void;
+  suppliers: Supplier[];
+  setSuppliers: (suppliers: Supplier[]) => void;
+  transactions: LocalTransaction[];
+  setTransactions: (transactions: LocalTransaction[]) => void;
+  visibleTransactions: LocalTransaction[];
   loaded: boolean;
 }) {
   const todayIso = new Date().toISOString().slice(0, 10);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [code, setCode] = useState("");
   const [model, setModel] = useState("iPhone 13");
   const modelOptions = seed.filter((r) => r.model === model);
@@ -562,21 +1055,69 @@ function Inventory(props: {
   const [target, setTarget] = useState("");
   const [acquiredAt, setAcquiredAt] = useState(todayIso);
   const [status, setStatus] = useState<UnitStatus>("available");
+  const [supplierId, setSupplierId] = useState("");
+  const [soldPrice, setSoldPrice] = useState("");
+  const [soldAt, setSoldAt] = useState(todayIso);
+  const [supplierFilter, setSupplierFilter] = useState("all");
   const [formError, setFormError] = useState<string | null>(null);
   const [sellingId, setSellingId] = useState<string | null>(null);
   const [sellPrice, setSellPrice] = useState("");
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
-  const sorted = [...props.units].sort((a, b) => {
+  const supplierNameById = new Map(props.suppliers.map((supplier) => [supplier.id, supplier.name]));
+  const filteredUnits = props.units.filter((unit) => {
+    if (supplierFilter === "all") return true;
+    if (supplierFilter === "none") return !unit.supplierId;
+    return unit.supplierId === supplierFilter;
+  });
+  const sorted = [...filteredUnits].sort((a, b) => {
     if (a.status === "sold" && b.status !== "sold") return 1;
     if (b.status === "sold" && a.status !== "sold") return -1;
     return a.acquiredAt.localeCompare(b.acquiredAt);
   });
 
-  function addUnit(e: React.FormEvent) {
+  function resetUnitForm() {
+    setEditingId(null);
+    setCode("");
+    setModel("iPhone 13");
+    setStorageGb(128);
+    setBuy("");
+    setExtra("");
+    setTarget("");
+    setAcquiredAt(todayIso);
+    setStatus("available");
+    setSupplierId("");
+    setSoldPrice("");
+    setSoldAt(todayIso);
+    setFormError(null);
+  }
+
+  function startEdit(unit: InventoryUnit) {
+    setEditingId(unit.id);
+    setCode(unit.code);
+    setModel(unit.model);
+    setStorageGb(unit.storageGb);
+    setBuy(String(unit.buyPriceIdr));
+    setExtra(unit.extraCostIdr ? String(unit.extraCostIdr) : "");
+    setTarget(unit.targetSellPriceIdr ? String(unit.targetSellPriceIdr) : "");
+    setAcquiredAt(unit.acquiredAt);
+    setStatus(unit.status);
+    setSupplierId(unit.supplierId ?? "");
+    setSoldPrice(unit.soldPriceIdr ? String(unit.soldPriceIdr) : "");
+    setSoldAt(unit.soldAt ?? todayIso);
+    setSellingId(null);
+    setConfirmDeleteId(null);
+    setFormError(null);
+  }
+
+  function saveUnit(e: React.FormEvent) {
     e.preventDefault();
     const finalCode = code.trim() || "U" + String(props.units.length + 1).padStart(3, "0");
-    if (props.units.some((u) => u.code.toLowerCase() === finalCode.toLowerCase())) {
+    if (
+      props.units.some(
+        (unit) => unit.id !== editingId && unit.code.toLowerCase() === finalCode.toLowerCase()
+      )
+    ) {
       setFormError("Kode unit " + finalCode + " sudah dipakai. Pakai kode lain supaya catatan tidak tertukar.");
       return;
     }
@@ -588,9 +1129,17 @@ function Inventory(props: {
       setFormError("Tanggal masuk wajib diisi.");
       return;
     }
+    if (status === "sold" && (parseIdrInput(soldPrice) <= 0 || !soldAt)) {
+      setFormError("Unit terjual wajib punya harga jual dan tanggal terjual.");
+      return;
+    }
+    if (status === "sold" && soldAt < acquiredAt) {
+      setFormError("Tanggal terjual tidak boleh sebelum tanggal masuk.");
+      return;
+    }
     const anchor = modelOptions.find((r) => r.storageGb === storageGb) ?? modelOptions[0];
     const unit: InventoryUnit = {
-      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+      id: editingId ?? makeId("unit"),
       code: finalCode,
       model,
       storageGb: anchor ? anchor.storageGb : storageGb,
@@ -599,15 +1148,25 @@ function Inventory(props: {
       targetSellPriceIdr: parseIdrInput(target),
       acquiredAt,
       status,
-      soldPriceIdr: null,
-      soldAt: null,
+      soldPriceIdr: status === "sold" ? parseIdrInput(soldPrice) : null,
+      soldAt: status === "sold" ? soldAt : null,
+      supplierId: supplierId || null,
     };
-    props.setUnits([...props.units, unit]);
-    setCode("");
-    setBuy("");
-    setExtra("");
-    setTarget("");
-    setFormError(null);
+    props.setUnits(
+      editingId
+        ? props.units.map((item) => (item.id === editingId ? unit : item))
+        : [...props.units, unit]
+    );
+    let nextTransactions = props.transactions;
+    if (status !== "sold") {
+      nextTransactions = nextTransactions.filter(
+        (transaction) => transaction.id !== "sale-" + unit.id
+      );
+    }
+    props.setTransactions(
+      upsertTransactions(nextTransactions, [purchaseTransaction(unit), saleTransaction(unit)])
+    );
+    resetUnitForm();
   }
 
   function markSold(unit: InventoryUnit) {
@@ -616,12 +1175,18 @@ function Inventory(props: {
       setFormError("Isi harga jual unit " + unit.code + " lebih dari nol sebelum menandai terjual.");
       return;
     }
-    props.setUnits(
-      props.units.map((u) =>
-        u.id === unit.id
-          ? { ...u, status: "sold" as UnitStatus, soldPriceIdr: price, soldAt: todayIso }
-          : u
-      )
+    const soldUnit: InventoryUnit = {
+      ...unit,
+      status: "sold",
+      soldPriceIdr: price,
+      soldAt: todayIso,
+    };
+    props.setUnits(props.units.map((item) => (item.id === unit.id ? soldUnit : item)));
+    props.setTransactions(
+      upsertTransactions(props.transactions, [
+        purchaseTransaction(soldUnit),
+        saleTransaction(soldUnit),
+      ])
     );
     setSellingId(null);
     setSellPrice("");
@@ -629,7 +1194,8 @@ function Inventory(props: {
   }
 
   function removeUnit(unit: InventoryUnit) {
-    props.setUnits(props.units.filter((u) => u.id !== unit.id));
+    props.setUnits(props.units.filter((item) => item.id !== unit.id));
+    if (editingId === unit.id) resetUnitForm();
     setConfirmDeleteId(null);
   }
 
@@ -652,7 +1218,15 @@ function Inventory(props: {
         </div>
       </div>
 
-      <form className="sheet" onSubmit={addUnit}>
+      <SupplierManager
+        suppliers={props.suppliers}
+        setSuppliers={props.setSuppliers}
+        units={props.units}
+        setUnits={props.setUnits}
+      />
+
+      <form className="sheet" onSubmit={saveUnit}>
+        <h3>{editingId ? "Edit unit" : "Tambah unit"}</h3>
         <div className="grid2">
           <div className="field">
             <label htmlFor="inv-code">Kode unit</label>
@@ -696,6 +1270,21 @@ function Inventory(props: {
             </select>
           </div>
           <div className="field">
+            <label htmlFor="inv-supplier">Supplier</label>
+            <select
+              id="inv-supplier"
+              value={supplierId}
+              onChange={(e) => setSupplierId(e.target.value)}
+            >
+              <option value="">Tanpa supplier</option>
+              {props.suppliers.map((supplier) => (
+                <option key={supplier.id} value={supplier.id}>
+                  {supplier.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="field">
             <label htmlFor="inv-date">Tanggal masuk</label>
             <input
               id="inv-date"
@@ -716,31 +1305,87 @@ function Inventory(props: {
             >
               <option value="available">Tersedia</option>
               <option value="reserved">Dipesan</option>
+              <option value="sold">Terjual</option>
             </select>
           </div>
+          {status === "sold" && (
+            <>
+              <MoneyField
+                id="inv-sold-price"
+                label="Harga terjual (Rp)"
+                value={soldPrice}
+                onChange={setSoldPrice}
+              />
+              <div className="field">
+                <label htmlFor="inv-sold-date">Tanggal terjual</label>
+                <input
+                  id="inv-sold-date"
+                  type="date"
+                  value={soldAt}
+                  onChange={(e) => setSoldAt(e.target.value)}
+                />
+              </div>
+            </>
+          )}
         </div>
         {formError && (
           <p className="error" role="alert">
             {formError}
           </p>
         )}
-        <p className="action-line">
+        <div className="unit-actions">
           <button className="primary" type="submit">
-            Tambah unit ke stok
+            {editingId ? "Simpan perubahan unit" : "Tambah unit ke stok"}
           </button>
-        </p>
+          {editingId && (
+            <button className="ghost" type="button" onClick={resetUnitForm}>
+              Batal edit
+            </button>
+          )}
+        </div>
       </form>
+
+      <CsvTools
+        units={props.units}
+        setUnits={props.setUnits}
+        suppliers={props.suppliers}
+        setSuppliers={props.setSuppliers}
+        transactions={props.transactions}
+        setTransactions={props.setTransactions}
+      />
+
+      <div className="field filter-field">
+        <label htmlFor="supplier-filter">Tampilkan stok dari supplier</label>
+        <select
+          id="supplier-filter"
+          value={supplierFilter}
+          onChange={(e) => setSupplierFilter(e.target.value)}
+        >
+          <option value="all">Semua supplier</option>
+          <option value="none">Tanpa supplier</option>
+          {props.suppliers.map((supplier) => (
+            <option key={supplier.id} value={supplier.id}>
+              {supplier.name}
+            </option>
+          ))}
+        </select>
+      </div>
 
       {!props.loaded ? (
         <p className="empty">
           <strong>Memuat stok lokal</strong>
           Sebentar, membaca catatan dari browser ini.
         </p>
-      ) : sorted.length === 0 ? (
+      ) : props.units.length === 0 ? (
         <p className="empty">
           <strong>Stok masih kosong</strong>
-          Belum ada unit tercatat. Tambah unit pertama lewat formulir di atas, lalu
-          modal tertahan dan stok terlama akan muncul di Ringkasan.
+          Belum ada unit tercatat. Tambah unit pertama lewat formulir di atas atau
+          impor CSV, lalu modal tertahan dan stok terlama akan muncul di Ringkasan.
+        </p>
+      ) : sorted.length === 0 ? (
+        <p className="empty">
+          <strong>Tidak ada unit dari pilihan supplier ini</strong>
+          Ganti filter supplier untuk melihat unit lain.
         </p>
       ) : (
         sorted.map((unit) => (
@@ -755,6 +1400,14 @@ function Inventory(props: {
               <span className={"badge " + unit.status}>{statusLabel[unit.status]}</span>
             </div>
             <div className="rows">
+              <div className="kv">
+                <span className="k">Supplier</span>
+                <span className="v">
+                  {unit.supplierId
+                    ? supplierNameById.get(unit.supplierId) ?? "Supplier sudah dihapus"
+                    : "Tanpa supplier"}
+                </span>
+              </div>
               <div className="kv">
                 <span className="k">Total modal</span>
                 <span className="v">{formatIdr(unitCapitalIdr(unit))}</span>
@@ -813,6 +1466,9 @@ function Inventory(props: {
               </div>
             ) : (
               <div className="unit-actions">
+                <button className="ghost" onClick={() => startEdit(unit)}>
+                  Edit unit
+                </button>
                 {unit.status !== "sold" && (
                   <button
                     className="ghost"
@@ -831,6 +1487,13 @@ function Inventory(props: {
             )}
           </article>
         ))
+      )}
+
+      <TransactionHistory transactions={props.visibleTransactions.slice(0, 20)} />
+      {props.visibleTransactions.length > 20 && (
+        <p className="sub">
+          Menampilkan 20 transaksi terbaru dari {props.visibleTransactions.length} catatan.
+        </p>
       )}
     </section>
   );

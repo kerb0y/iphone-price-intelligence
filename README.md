@@ -15,7 +15,9 @@ ambil deterministik, hitung profit per unit, dan catatan stok.
   pihak ketiga, status Resmi, storage 128GB ke atas, diambil 30 Desember 2026).
   File CSV sumber tidak diubah oleh aplikasi.
 - Inventory tersimpan di localStorage browser dengan kunci `ipi-inventory-v1`.
-  Mulai kosong, tanpa data contoh.
+  Supplier memakai kunci `ipi-suppliers-v1`, riwayat transaksi tercatat memakai
+  `ipi-transactions-v1`. Semua mulai kosong, tanpa data contoh. Data inventory
+  lama tanpa `supplierId` dinormalisasi aman saat dibaca.
 
 Dependency hanya next, react, react-dom, typescript, dan types. Tidak ada
 library UI, tidak ada CSS framework.
@@ -47,20 +49,35 @@ npm run start
    penawaran, status layak, negosiasi, atau terlalu mahal, plus rincian asumsi.
    Hitungan deterministik, bukan AI dan bukan harga pasar pasti.
 4. Hitung profit: profit kotor, profit bersih, ROI, harga break-even.
-5. Stok lokal: tambah unit, tandai terjual dengan harga jual, hapus dengan
-   konfirmasi dua langkah, tersimpan di localStorage, keadaan kosong jelas.
-6. Analytics terpisah di `src/lib/analytics.ts` dengan unit test di
-   `tests/analytics.test.mjs` untuk profit, ROI, break-even, harga ambil
-   maksimum, status penawaran, dan ringkasan inventory.
+5. Stok lokal: tambah, edit, tandai terjual dengan harga jual, dan hapus unit
+   dengan konfirmasi dua langkah. Unit dapat terhubung ke supplier opsional
+   dan daftar stok dapat difilter berdasarkan supplier.
+6. Supplier lokal: tambah, edit, dan hapus supplier dengan nama unik, kota,
+   catatan kualitas, dan catatan tempo pembayaran. Kontak, rekening, dan IMEI
+   lengkap tidak diminta. Menghapus supplier melepaskan hubungan unitnya.
+7. Riwayat transaksi lokal: pembelian dicatat saat unit ditambah atau diimpor,
+   penjualan dicatat saat unit terjual. Transaksi data lama diturunkan hanya
+   bila tanggal dan nominalnya ada, lalu dilabeli sebagai turunan catatan lama.
+8. Impor CSV inventory dengan template unduhan, pratinjau, validasi baris,
+   deteksi kode duplikat, dan tombol simpan eksplisit. Baris invalid tidak ikut
+   disimpan. Supplier baru dari CSV dibuat hanya setelah pengguna menyimpan.
+9. Ekspor CSV inventory saat ini sebagai file unduhan nyata, termasuk nama
+   supplier dan data penjualan.
+10. Analytics terpisah di `src/lib/analytics.ts`. Logika supplier, transaksi,
+    dan CSV murni berada di `src/lib/foundation.ts`. Unit test mencakup
+    profit, ROI, break-even, harga ambil maksimum, status penawaran, ringkasan
+    inventory, supplier, migrasi unit lama, transaksi turunan, parser CSV,
+    validasi impor, dan ekspor CSV.
 
 ## Batas MVP ini, belum jadi
 
 - Belum ada autentikasi, workspace, atau SaaS multi-user.
 - Belum ada PostgreSQL dan Prisma yang berjalan. Itu rencana production,
   bukan yang dipakai slice ini.
-- Stok hanya hidup di satu browser. Ganti perangkat atau hapus data browser
-  berarti catatan hilang.
-- Belum ada impor CSV, supplier, transaksi terpisah, atau riwayat harga.
+- Stok, supplier, dan transaksi hanya hidup di satu browser. Ganti perangkat
+  atau hapus data browser berarti catatan hilang.
+- Belum ada riwayat harga multi-sumber. Riwayat transaksi lokal bukan ledger
+  akuntansi server dan belum punya audit perubahan antarperangkat.
 - Belum ada AI assistant. Angka dihitung analytics engine, dan slice ini
   memang belum punya lapisan penjelasan AI.
 - Jangkar harga hanya satu sumber (pihak ketiga) dan kondisinya tidak

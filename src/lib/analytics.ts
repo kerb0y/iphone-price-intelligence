@@ -85,6 +85,7 @@ export interface InventoryUnit {
   status: UnitStatus;
   soldPriceIdr: number | null;
   soldAt: string | null;
+  supplierId?: string | null;
 }
 
 export function unitCapitalIdr(unit: InventoryUnit): number {

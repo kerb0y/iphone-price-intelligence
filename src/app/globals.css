@@ -488,3 +488,92 @@ footer.foot a { color: var(--green-dark); font-weight: 700; }
   * { transition: none !important; animation: none !important; }
   button:active { transform: none; }
 }
+
+/* Foundation lokal: supplier, CSV, dan riwayat transaksi */
+h3 {
+  font-size: 20px;
+  line-height: 1.2;
+  margin: 0 0 14px;
+}
+.field textarea {
+  min-height: 76px;
+  width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 16px;
+  border: 1px solid var(--ink-soft);
+  border-bottom: 3px solid var(--ink);
+  border-radius: 10px;
+  background: #f8fbfa;
+  color: var(--ink);
+  resize: vertical;
+}
+details.disclosure { padding: 0; overflow: hidden; }
+details.disclosure > summary {
+  min-height: 56px;
+  padding: 16px;
+  font-size: 18px;
+  font-weight: 800;
+  cursor: pointer;
+  list-style-position: inside;
+}
+details.disclosure > *:not(summary) { margin-inline: 16px; }
+details.disclosure > *:last-child { margin-bottom: 16px; }
+details.disclosure .unit-actions { margin-bottom: 14px; }
+.supplier-list { display: grid; gap: 12px; margin-top: 16px; }
+.supplier {
+  border: 1px solid var(--line);
+  border-left: 5px solid var(--lime);
+  border-radius: 12px;
+  padding: 14px;
+  background: #f8fbfa;
+}
+.compact-empty { margin-top: 16px; padding: 18px; }
+.import-field { margin-top: 16px; }
+.import-field input[type="file"] { padding-block: 12px; }
+.success {
+  background: var(--ok-bg);
+  border: 1px solid var(--green-dark);
+  border-left-width: 5px;
+  border-radius: 10px;
+  padding: 11px 12px;
+  font-size: 14px;
+}
+.preview {
+  margin-top: 16px;
+  padding: 16px;
+  border: 2px dashed var(--green);
+  border-radius: 12px;
+  background: #f4fbf7;
+}
+.preview-list, .error-list { padding-left: 20px; }
+.preview-list li, .error-list li { margin-bottom: 6px; overflow-wrap: anywhere; }
+.error-list { color: var(--red); font-size: 14px; }
+.filter-field { margin-bottom: 16px; }
+.history-block { margin-top: 24px; }
+.transaction-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: var(--sheet);
+  border: 1px solid var(--ink);
+  box-shadow: 0 18px 45px rgba(11, 23, 19, 0.08);
+}
+.transaction-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  padding: 13px 15px;
+  border-bottom: 1px dashed var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.transaction-list li:last-child { border-bottom: 0; }
+.transaction-list span {
+  display: block;
+  color: var(--ink-soft);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.transaction-list > li > strong { text-align: right; overflow-wrap: anywhere; }

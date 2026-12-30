@@ -102,3 +102,19 @@ Status blok: PASS, dengan batas visual yang sama seperti R-35.
 ## Risiko tersisa
 
 Verifikasi yang masih wajib adalah membuka hasil build pada lebar sekitar 360, 390, 768, dan desktop, lalu mengklik lima navigasi, pencarian harga, analyzer, profit, tambah stok, tandai terjual, dan hapus. Periksa terutama bilah bawah terhadap safe area iPhone, angka modal delapan sampai sembilan digit, nama model panjang, dan formulir stok saat keyboard ponsel terbuka.
+
+
+## Slice Foundation lokal berikutnya
+
+Supplier, edit unit, riwayat transaksi, serta impor dan ekspor CSV ditambahkan
+di tab Stok yang sudah ada, tanpa tab baru pada navigasi bawah. Bagian supplier
+dan CSV memakai disclosure native yang dapat dibuka dan ditutup, formulir unit
+tetap menjadi pekerjaan utama, dan riwayat transaksi tampil sebagai daftar
+buku kas ringkas di Ringkasan serta Stok. Palet emerald dan lime, target sentuh
+besar, label sumber generik, dan batas data lokal dipertahankan.
+
+Verifikasi slice ini: `npm test` lulus 16 dari 16 dan
+`GITHUB_PAGES=true npm run build` berhasil dengan route `/` statis 11,9 kB dan
+First Load JS 115 kB. Click-through browser dan screenshot ponsel 360 sampai
+390px untuk kontrol baru belum dilakukan pada slice ini, jadi batas R-35 yang
+sudah dicatat tetap berlaku. Auth dan PostgreSQL belum ada.
