@@ -48,7 +48,7 @@ test("jual rugi menghasilkan profit dan ROI negatif", () => {
   assert.equal(r.roiPercent, -10);
 });
 
-// Jangkar 16.500.000 (iPhone 16 Pro Max 256GB Syihab), biaya 150.000,
+// Jangkar 16.500.000 (iPhone 16 Pro Max 256GB pihak ketiga), biaya 150.000,
 // target profit 800.000, cadangan risiko 350.000.
 // Batas aman: 16.500.000 - 150.000 - 800.000 - 350.000 = 15.200.000.
 test("harga ambil maksimum dihitung mundur dari jangkar", () => {

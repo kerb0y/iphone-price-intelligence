@@ -26,7 +26,7 @@ Status blok: FAIL, hanya karena screenshot dan pemeriksaan visual ponsel 360 sam
 
 - R-02 PASS. Pencarian teks pada `src`, `DESIGN.md`, dan `README.md` tidak menemukan em dash.
 - R-03 PASS secara CSS, belum PASS visual. Layout ponsel satu kolom, navigasi bawah lima kolom `minmax(0, 1fr)`, target navigasi 56px, input 50px, tombol utama 52px, tombol sekunder 46px, angka besar memakai `clamp()` dan `overflow-wrap: anywhere`, serta `overflow-x: hidden` pada dokumen. Lebar 360 sampai 390px belum dibuktikan dengan screenshot.
-- R-17 PASS. Angka yang tampil berasal dari 95 seed Syihab atau catatan stok pengguna. Tidak ada delta, pengguna, atau statistik pemasaran.
+- R-17 PASS. Angka yang tampil berasal dari 95 seed pihak ketiga atau catatan stok pengguna. Tidak ada delta, pengguna, atau statistik pemasaran.
 - R-18 PASS. Tidak ada testimoni, avatar, nama pelanggan, atau logo pihak lain.
 - R-23 PASS. Tidak ada logo generatif, foto orang, atau aset baru. Nama produk tampil sebagai teks dan cap sumber hanya memuat fakta sumber.
 - R-24 PASS. Lima navigasi membuka lima panel yang benar-benar ada.
@@ -40,7 +40,7 @@ Status blok: FAIL, hanya karena screenshot dan pemeriksaan visual ponsel 360 sam
 - R-35 FAIL sebagian. `npm test` lulus 8 dari 8, build GitHub Pages berhasil, dan click-through desktop live pada URL cache-busting membuktikan lima navigasi serta pencarian iPhone 13 bekerja tanpa overflow terlihat. Pemeriksaan visual 360 sampai 390px dan submit stok di ponsel belum dilakukan.
 - R-36 PASS. Tidak ada klaim keamanan, kepatuhan, performa, akurasi, atau jumlah pengguna.
 - R-37 PASS. Arah desain dan dial ditulis di `DESIGN.md` sebelum hasil akhir.
-- R-38 PASS. Seed dilabeli estimasi jual cepat Syihab Store status Resmi dengan kondisi tidak dispesifikasikan. Stok mulai kosong.
+- R-38 PASS. Seed dilabeli estimasi jual cepat pihak ketiga status Resmi dengan kondisi tidak dispesifikasikan. Stok mulai kosong.
 - R-39 PASS secara kode. Kontrol native, label formulir terlihat, nama aksesibel navigasi memakai label penuh, keadaan hover tidak menjadi satu-satunya jalan, dan gerak tekan dimatikan pada `prefers-reduced-motion`.
 - R-40 PASS. Tidak ada gambar, video, iframe, script pihak ketiga, atau angka performa yang diklaim.
 

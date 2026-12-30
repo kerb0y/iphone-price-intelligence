@@ -1,17 +1,18 @@
 :root {
-  --paper: #f3ecdc;
-  --paper-deep: #e9dec6;
-  --sheet: #fffaf0;
-  --ink: #1c2a20;
-  --ink-soft: #4b5a4f;
-  --line: #cdbd9c;
-  --green: #14532d;
-  --green-dark: #0d3b20;
-  --amber: #8a5604;
-  --amber-bg: #f4dfae;
-  --red: #9f2d20;
-  --red-bg: #f2d5cb;
-  --ok-bg: #d9e8d2;
+  --paper: #edf3f0;
+  --paper-deep: #d7e5dd;
+  --sheet: #ffffff;
+  --ink: #0b1713;
+  --ink-soft: #52645c;
+  --line: #c9d8d0;
+  --green: #008f6b;
+  --green-dark: #006b50;
+  --lime: #b9f34d;
+  --amber: #9a5b00;
+  --amber-bg: #fff0cf;
+  --red: #b42318;
+  --red-bg: #ffe4df;
+  --ok-bg: #d9f7e8;
 }
 
 * { box-sizing: border-box; }
@@ -35,7 +36,7 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
 button:active { transform: translateY(1px); }
 
 :focus-visible {
-  outline: 3px solid var(--amber);
+  outline: 3px solid var(--green);
   outline-offset: 2px;
 }
 
@@ -55,7 +56,7 @@ header.top {
 }
 
 .brand {
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   font-size: clamp(30px, 9vw, 44px);
   line-height: 1;
   letter-spacing: -0.02em;
@@ -108,7 +109,7 @@ nav.tabs button {
   min-height: 56px;
   padding: 6px 2px;
   border: 1px solid transparent;
-  border-radius: 4px;
+  border-radius: 12px;
   background: transparent;
   color: var(--paper);
   font-size: 13px;
@@ -120,7 +121,7 @@ nav.tabs button[aria-selected="true"] {
   background: var(--paper);
   color: var(--ink);
   border-color: var(--paper);
-  box-shadow: inset 0 -4px 0 var(--green);
+  box-shadow: inset 0 -4px 0 var(--lime);
 }
 
 .tab-number, .tab-label { display: none; }
@@ -137,7 +138,7 @@ section.panel { padding-top: 22px; }
 }
 
 .section-number {
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   font-size: 25px;
   font-weight: 700;
   line-height: 1;
@@ -148,7 +149,7 @@ section.panel { padding-top: 22px; }
 }
 
 h2 {
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   font-size: clamp(25px, 7vw, 36px);
   line-height: 1.08;
   letter-spacing: -0.015em;
@@ -167,7 +168,7 @@ h2 {
   grid-template-columns: 1fr;
   background: var(--sheet);
   border: 1px solid var(--ink);
-  box-shadow: 5px 5px 0 var(--paper-deep);
+  box-shadow: 0 18px 45px rgba(11, 23, 19, 0.08);
 }
 
 .capital, .oldest { padding: 18px; }
@@ -181,7 +182,7 @@ h2 {
 }
 
 .capital-value {
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   font-size: clamp(38px, 12vw, 64px);
   font-weight: 700;
   line-height: 1.02;
@@ -192,7 +193,7 @@ h2 {
 }
 
 .oldest-value {
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   font-size: clamp(30px, 9vw, 44px);
   font-weight: 700;
   line-height: 1.05;
@@ -234,7 +235,7 @@ h2 {
 .sheet {
   background: var(--sheet);
   border: 1px solid var(--ink);
-  box-shadow: 5px 5px 0 var(--paper-deep);
+  box-shadow: 0 18px 45px rgba(11, 23, 19, 0.08);
   padding: 16px;
   margin-bottom: 18px;
 }
@@ -251,8 +252,8 @@ h2 {
   font-variant-numeric: tabular-nums;
   border: 1px solid var(--ink-soft);
   border-bottom: 3px solid var(--ink);
-  border-radius: 3px;
-  background: #fffdf7;
+  border-radius: 10px;
+  background: #f8fbfa;
   color: var(--ink);
 }
 .field .hint { font-size: 13px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
@@ -262,10 +263,10 @@ button.primary {
   width: 100%;
   padding: 12px 18px;
   border: 1px solid var(--green-dark);
-  border-radius: 4px;
+  border-radius: 12px;
   background: var(--green);
   color: var(--sheet);
-  box-shadow: 3px 3px 0 var(--ink);
+  box-shadow: 0 10px 24px rgba(0, 143, 107, 0.24);
   font-size: 16px;
   font-weight: 800;
   overflow-wrap: anywhere;
@@ -274,7 +275,7 @@ button.primary {
 button.ghost, button.danger {
   min-height: 46px;
   padding: 9px 14px;
-  border-radius: 4px;
+  border-radius: 12px;
   font-size: 14px;
   font-weight: 700;
   background: transparent;
@@ -288,7 +289,7 @@ button.danger.solid { background: var(--red); color: var(--sheet); }
   background: var(--red-bg);
   border: 1px solid var(--red);
   border-left-width: 5px;
-  border-radius: 3px;
+  border-radius: 10px;
   padding: 11px 12px;
   font-size: 14px;
   margin: 14px 0;
@@ -301,7 +302,7 @@ button.danger.solid { background: var(--red); color: var(--sheet); }
   background: var(--paper);
 }
 .result .big {
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   font-size: clamp(36px, 11vw, 58px);
   font-weight: 700;
   line-height: 1.02;
@@ -314,7 +315,7 @@ button.danger.solid { background: var(--red); color: var(--sheet); }
 .result.negosiasi { background: var(--amber-bg); border-color: var(--amber); }
 .result.terlalu_mahal { background: var(--red-bg); border-color: var(--red); }
 .status-word {
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   font-size: 21px;
   font-weight: 700;
 }
@@ -343,7 +344,7 @@ ul.price-list {
   padding: 0;
   background: var(--sheet);
   border: 1px solid var(--ink);
-  box-shadow: 5px 5px 0 var(--paper-deep);
+  box-shadow: 0 18px 45px rgba(11, 23, 19, 0.08);
 }
 ul.price-list li {
   display: grid;
@@ -357,7 +358,7 @@ ul.price-list li:last-child { border-bottom: 0; }
 ul.price-list .model { font-weight: 800; overflow-wrap: anywhere; }
 ul.price-list .meta { font-size: 13px; color: var(--ink-soft); }
 ul.price-list .price {
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   font-size: clamp(18px, 5.5vw, 24px);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -374,7 +375,7 @@ ul.price-list .price {
 .empty strong {
   color: var(--ink);
   display: block;
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   font-size: 21px;
   margin-bottom: 5px;
 }
@@ -469,11 +470,11 @@ footer.foot a { color: var(--green-dark); font-weight: 700; }
   nav.tabs button[aria-selected="true"] {
     background: var(--ink);
     color: var(--paper);
-    box-shadow: inset 5px 0 0 var(--green);
+    box-shadow: inset 5px 0 0 var(--lime);
   }
   .tab-number {
     display: block;
-    font-family: Georgia, "Times New Roman", serif;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     font-size: 14px;
   }
   .tab-label { display: block; overflow-wrap: anywhere; }

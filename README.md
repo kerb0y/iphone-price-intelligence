@@ -11,8 +11,8 @@ ambil deterministik, hitung profit per unit, dan catatan stok.
   Slice lokal pertama ini sengaja belum memakai database server supaya bisa
   langsung diuji tanpa biaya dan tanpa login.
 - Seed referensi: `src/data/seed.json`, dibuat dari
-  `../data/syihab-store-resmi-2026-12-30.csv` (95 baris estimasi jual cepat
-  Syihab Store, status Resmi, storage 128GB ke atas, diambil 30 Desember 2026).
+  `data referensi awal` (95 baris estimasi jual cepat
+  pihak ketiga, status Resmi, storage 128GB ke atas, diambil 30 Desember 2026).
   File CSV sumber tidak diubah oleh aplikasi.
 - Inventory tersimpan di localStorage browser dengan kunci `ipi-inventory-v1`.
   Mulai kosong, tanpa data contoh.
@@ -63,7 +63,7 @@ npm run start
 - Belum ada impor CSV, supplier, transaksi terpisah, atau riwayat harga.
 - Belum ada AI assistant. Angka dihitung analytics engine, dan slice ini
   memang belum punya lapisan penjelasan AI.
-- Jangkar harga hanya satu sumber (Syihab Store) dan kondisinya tidak
+- Jangkar harga hanya satu sumber (pihak ketiga) dan kondisinya tidak
   dispesifikasikan. Belum layak disebut harga pasar.
 
 ## Langkah production berikutnya

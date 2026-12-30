@@ -25,8 +25,11 @@ Mode antislop: during, dipilih Ade pada 30 Desember 2026. Aturan diterapkan saat
 
 ## Aturan kejujuran
 
-- Angka seed selalu dilabeli estimasi jual cepat Syihab Store, status Resmi, kondisi tidak dispesifikasikan, lengkap dengan tanggal ambil.
+- Angka seed selalu dilabeli estimasi jual cepat pihak ketiga, status Resmi, kondisi tidak dispesifikasikan, lengkap dengan tanggal ambil.
 - Tidak ada statistik pengguna, testimoni, logo, atau klaim akurasi.
 - Keadaan kosong, memuat, dan galat menyebut penyebab serta tindakan berikutnya.
 - Setiap kontrol berfungsi. Tidak ada tombol pajangan, badge AI, gradasi, kaca buram, atau ikon generik.
 - Istilah memakai bahasa kerja pedagang: harga ambil, harga lepas, modal tertahan, stok mengendap, dan dana cair.
+
+
+Pembaruan warna 30 Desember 2026: palet modern hijau zamrud, lime sebagai aksen keputusan, tinta hijau sangat gelap, dan permukaan putih kehijauan. Struktur buku kas dipertahankan agar identitasnya tidak berubah menjadi dashboard generik.

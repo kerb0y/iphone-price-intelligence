@@ -107,7 +107,7 @@ export default function Page() {
           <p className="tagline">Catatan modal dan keputusan harga untuk pedagang iPhone.</p>
         </div>
         <p className="source-stamp">
-          Jangkar Syihab Store
+          Jangkar harga
           <span>Resmi, {capturedLabel}</span>
         </p>
       </header>
@@ -151,14 +151,10 @@ export default function Page() {
 
       <footer className="foot">
         <p>
-          Referensi seed: estimasi jual cepat Syihab Store, status Resmi, diambil{" "}
+          Referensi seed: estimasi jual cepat pihak ketiga, status Resmi, diambil{" "}
           {capturedLabel}. Kondisi fisik, battery health, dan kelengkapan tidak
           dispesifikasikan sumbernya, jadi angka ini jangkar awal, bukan harga pasar
-          pasti. Sumber:{" "}
-          <a href="https://syihabstore.id/tukartambah" target="_blank" rel="noreferrer">
-            syihabstore.id/tukartambah
-          </a>
-          .
+          pasti.
         </p>
         <p>
           Slice MVP lokal: stok tersimpan di browser ini saja. Belum ada akun,
@@ -243,7 +239,7 @@ function Dashboard(props: {
             </dl>
           </div>
           <p className="source-line">
-            Jangkar berasal dari estimasi jual cepat Syihab Store, status Resmi, diambil{" "}
+            Jangkar berasal dari estimasi jual cepat pihak ketiga, status Resmi, diambil{" "}
             {capturedLabel}. Kondisi unit tidak dispesifikasikan sumbernya.
           </p>
           {s.availableCount === 0 && s.soldCount === 0 && (
@@ -283,7 +279,7 @@ function ReferenceList() {
         <div>
           <h2>Daftar jangkar harga</h2>
           <p className="sub">
-            {seed.length} estimasi jual cepat Syihab Store, status Resmi, diambil{" "}
+            {seed.length} estimasi jual cepat pihak ketiga, status Resmi, diambil{" "}
             {capturedLabel}. Kondisi tidak dispesifikasikan. Sesuaikan lagi dengan unit
             yang ada di tangan.
           </p>
@@ -382,7 +378,7 @@ function Analyzer() {
         <div>
           <h2>Ambil atau lewatkan</h2>
           <p className="sub">
-            Masukkan penawaran penjual. Batas aman dihitung dari jangkar Syihab Store,
+            Masukkan penawaran penjual. Batas aman dihitung dari jangkar harga,
             biaya unit, target profit, dan cadangan risiko yang kamu tetapkan.
           </p>
         </div>
@@ -443,7 +439,7 @@ function Analyzer() {
             )}
             <div className="rows">
               <div className="kv">
-                <span className="k">Jangkar Syihab Store</span>
+                <span className="k">Jangkar harga</span>
                 <span className="v">{formatIdr(anchor.priceIdr)}</span>
               </div>
               <div className="kv">
@@ -462,7 +458,7 @@ function Analyzer() {
             <ul className="assumptions">
               <li>
                 Jangkar adalah estimasi jual cepat {anchor.model}{" "}
-                {formatStorage(anchor.storageGb)} status Resmi dari Syihab Store, diambil{" "}
+                {formatStorage(anchor.storageGb)} status Resmi, diambil{" "}
                 {capturedLabel}.
               </li>
               <li>
