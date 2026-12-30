@@ -22,7 +22,7 @@ UI lama sudah memakai data jujur dan istilah pedagang, tetapi masih membawa bebe
 
 ## Blok 1: Hard Gate
 
-Status blok: FAIL, hanya karena verifikasi klik browser dan screenshot ponsel belum dilakukan pada redesain ini.
+Status blok: FAIL, hanya karena screenshot dan pemeriksaan visual ponsel 360 sampai 390px belum dilakukan pada redesain ini. Click-through desktop live sudah dilakukan setelah deploy.
 
 - R-02 PASS. Pencarian teks pada `src`, `DESIGN.md`, dan `README.md` tidak menemukan em dash.
 - R-03 PASS secara CSS, belum PASS visual. Layout ponsel satu kolom, navigasi bawah lima kolom `minmax(0, 1fr)`, target navigasi 56px, input 50px, tombol utama 52px, tombol sekunder 46px, angka besar memakai `clamp()` dan `overflow-wrap: anywhere`, serta `overflow-x: hidden` pada dokumen. Lebar 360 sampai 390px belum dibuktikan dengan screenshot.
@@ -37,7 +37,7 @@ Status blok: FAIL, hanya karena verifikasi klik browser dan screenshot ponsel be
 - R-32 PASS secara kode. Kontrol memakai button, input, select, dan tautan native. Fokus terlihat memakai outline kuning 3px.
 - R-33 PASS. Perubahan ditulis langsung di `page.tsx`, `globals.css`, dan `DESIGN.md`, bukan script penambal CSS.
 - R-34 PASS. Hanya satu tema kertas yang dikirim, tidak ada toggle tema yang bisa rusak.
-- R-35 FAIL. `npm test` lulus 8 dari 8 dan build GitHub Pages berhasil, tetapi click-through browser dan pemeriksaan visual 360 sampai 390px belum dilakukan setelah redesain. Parent perlu memverifikasi sebelum deploy.
+- R-35 FAIL sebagian. `npm test` lulus 8 dari 8, build GitHub Pages berhasil, dan click-through desktop live pada URL cache-busting membuktikan lima navigasi serta pencarian iPhone 13 bekerja tanpa overflow terlihat. Pemeriksaan visual 360 sampai 390px dan submit stok di ponsel belum dilakukan.
 - R-36 PASS. Tidak ada klaim keamanan, kepatuhan, performa, akurasi, atau jumlah pengguna.
 - R-37 PASS. Arah desain dan dial ditulis di `DESIGN.md` sebelum hasil akhir.
 - R-38 PASS. Seed dilabeli estimasi jual cepat Syihab Store status Resmi dengan kondisi tidak dispesifikasikan. Stok mulai kosong.
